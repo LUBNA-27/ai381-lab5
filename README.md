@@ -1,7 +1,5 @@
 # AI381 Lab 5 starter · a working Lab 3 service
 
-Need an Azure account, or trouble creating one? See the page "Getting Azure access for the labs" on e-learning.
-
 Dr. Tariq Al-Omari · AI381 Machine Learning Operations · JUST · Fall 2026/27
 
 Use this only if your own Lab 3 repository is not working. It contains a complete Lab 3 solution for the
