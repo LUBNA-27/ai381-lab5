@@ -1,90 +1,143 @@
 {
-  "annotations": {
-    "list": []
+  "title": "AI381 churn API",
+  "uid": "ai381-churn",
+  "schemaVersion": 39,
+  "time": {
+    "from": "now-30m",
+    "to": "now"
   },
-  "editable": true,
-  "fiscalYearStartMonth": 0,
-  "graphTooltip": 1,
-  "links": [],
+  "refresh": "10s",
+  "tags": [
+    "ai381",
+    "lab5"
+  ],
   "panels": [
     {
       "id": 1,
       "type": "timeseries",
       "title": "Requests per second",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 0 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
       "fieldConfig": {
         "defaults": {
-          "unit": "reqps",
-          "custom": { "drawStyle": "line", "lineWidth": 2, "fillOpacity": 15 }
+          "unit": "reqps"
         },
         "overrides": []
       },
       "targets": [
         {
-          "expr": "sum(rate(http_requests_total{path=\"/predict\"}[1m]))",
-          "legendFormat": "POST /predict rps",
-          "refId": "A"
+          "refId": "A",
+          "expr": "sum by (path) (rate(http_requests_total[1m]))",
+          "legendFormat": "{{path}}"
         }
       ]
     },
     {
       "id": 2,
       "type": "timeseries",
-      "title": "p95 latency in seconds",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 0 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "title": "p95 latency",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
       "fieldConfig": {
         "defaults": {
-          "unit": "s",
-          "custom": { "drawStyle": "line", "lineWidth": 2, "fillOpacity": 15 },
-          "thresholds": {
-            "mode": "absolute",
-            "steps": [
-              { "color": "green", "value": null },
-              { "color": "red", "value": 0.3 }
-            ]
-          }
+          "unit": "s"
         },
         "overrides": []
       },
       "targets": [
         {
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket{path=\"/predict\"}[5m])))",
-          "legendFormat": "p95 latency",
-          "refId": "A"
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le, path) (rate(http_request_duration_seconds_bucket[5m])))",
+          "legendFormat": "{{path}}"
         }
       ]
     },
     {
       "id": 3,
       "type": "timeseries",
-      "title": "Error rate",
-      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 8 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "title": "Error rate (5xx share)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
       "fieldConfig": {
         "defaults": {
-          "unit": "percentunit",
-          "min": 0,
-          "max": 1,
-          "custom": { "drawStyle": "line", "lineWidth": 2, "fillOpacity": 15 }
+          "unit": "percentunit"
         },
         "overrides": []
       },
       "targets": [
         {
-          "expr": "sum(rate(http_requests_total{path=\"/predict\",status=~\"5..\"}[5m])) / sum(rate(http_requests_total{path=\"/predict\"}[5m]))",
-          "legendFormat": "5xx error ratio",
-          "refId": "A"
+          "refId": "A",
+          "expr": "sum(rate(http_requests_total{status=~\"5..\"}[5m])) / sum(rate(http_requests_total[5m]))",
+          "legendFormat": "errors"
         }
       ]
     },
     {
       "id": 4,
-      "type": "barchart",
+      "type": "timeseries",
       "title": "Prediction distribution",
-      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 8 },
-      "datasource": { "type": "prometheus", "uid": "prometheus" },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 8
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "reqps"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "sum by (le) (rate(churn_prediction_probability_bucket[5m]))",
+          "legendFormat": "p \u2264 {{le}}"
+        }
+      ]
+    },
+    {
+      "id": 5,
+      "type": "timeseries",
+      "title": "LLM tokens per second (Lab 6)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
       "fieldConfig": {
         "defaults": {
           "unit": "short"
@@ -93,23 +146,39 @@
       },
       "targets": [
         {
-          "expr": "sum by (le) (rate(churn_prediction_probability_bucket[5m]))",
-          "legendFormat": "<= {{le}}",
-          "format": "table",
-          "instant": true,
-          "refId": "A"
+          "refId": "A",
+          "expr": "sum(rate(llm_generation_tokens_total[1m]))",
+          "legendFormat": "generated"
+        }
+      ]
+    },
+    {
+      "id": 6,
+      "type": "timeseries",
+      "title": "LLM p95 request latency (Lab 6)",
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "datasource": {
+        "type": "prometheus",
+        "uid": "prometheus"
+      },
+      "fieldConfig": {
+        "defaults": {
+          "unit": "s"
+        },
+        "overrides": []
+      },
+      "targets": [
+        {
+          "refId": "A",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(llm_request_latency_seconds_bucket[5m])))",
+          "legendFormat": "p95"
         }
       ]
     }
-  ],
-  "refresh": "10s",
-  "schemaVersion": 39,
-  "tags": ["ai381", "mlops", "churn-api", "lab5"],
-  "templating": { "list": [] },
-  "time": { "from": "now-15m", "to": "now" },
-  "timepicker": {},
-  "timezone": "browser",
-  "title": "AI381 Churn API — Lab 5 Dashboard",
-  "uid": "ai381-churn-lab5",
-  "version": 1
+  ]
 }

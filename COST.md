@@ -1,6 +1,10 @@
-# Cloud Cost Estimate — Azure Pricing Calculator Comparison (Lab 5)
+# Cloud Cost Estimate — Lab 5 (ML API) & Lab 6 (LLM Serving)
 
-Estimated monthly USD cost (East US, pay-as-you-go, 730 hrs/month) to host the **AI381 Churn API** (`churn-api`: 2 replicas, `100m` CPU / `256Mi` RAM requested each, `500m` / `512Mi` limits) with monitoring and load balancing, using Azure Pricing Calculator list rates (`https://azure.microsoft.com/pricing/calculator/`).
+---
+
+## 1. Lab 5 — Churn ML API on Azure (AKS vs. Azure Container Apps)
+
+Estimated monthly USD cost (East US, pay-as-you-go, 730 hrs/month) for `churn-api` (`2` replicas, `100m` CPU / `256Mi` RAM requested each, `500m` / `512Mi` limits) using Azure Pricing Calculator list rates (`https://azure.microsoft.com/pricing/calculator/`).
 
 | Component | Azure Kubernetes Service (AKS) | Azure Container Apps (Scale-to-Zero) |
 | :--- | :--- | :--- |
@@ -11,8 +15,30 @@ Estimated monthly USD cost (East US, pay-as-you-go, 730 hrs/month) to host the *
 | **Container Registry** | \$0.00 (public `ghcr.io`) | \$0.00 (public `ghcr.io`) |
 | **Estimated Monthly Total** | **~\$83.99 / mo** | **~\$2.00 – \$14.00 / mo** |
 
-## When Each Choice Wins
+### When Each Choice Wins
+1. **Azure Container Apps wins for low, bursty, or demo workloads** because scaling to zero removes idle compute charges and built-in ingress removes the fixed Standard Load Balancer fee.
+2. **AKS wins when sharing a cluster across multiple microservices, operators (Argo CD, Envoy Gateway, `kube-prometheus-stack`), or strict always-warm latency SLOs.**
+3. **Hybrid optimization:** Run small or staging services on Container Apps scaled to zero, and share one AKS cluster across always-on production services.
 
-1. **Azure Container Apps wins for low, bursty, or class/demo workloads** because scaling to zero eliminates idle compute charges and built-in ingress removes the fixed Standard Load Balancer fee (~83–97% cheaper than AKS for a single small API).
-2. **AKS wins when operating multiple microservices, custom Kubernetes operators (Argo CD, Envoy Gateway, `kube-prometheus-stack`), or strict always-warm latency SLOs** because you amortize the 2-node cluster, monitoring stack, and load balancer across many workloads with zero cold starts.
-3. **Hybrid optimization:** Develop and run single-model staging endpoints on Container Apps scaled to zero, and reserve AKS with right-sized Spot/B-series nodes for production platforms sharing one control plane across multiple services.
+---
+
+## 2. Lab 6 — LLM Serving Benchmark & Cost per Million Tokens (Option B)
+
+### Pricing Formula
+$$\text{cost per million tokens} = \frac{\text{price per hour}}{\text{tokens per second} \times 3600} \times 1,000,000$$
+
+- **Cloud Size Reference (Option B / Azure Container Apps):** `2 vCPU`, `4 GiB RAM` at **\$0.216 / hour** while running (scales to zero when idle).
+- **Local Hardware Detected (`llm/choose_model.py`):** No NVIDIA GPU, `15.8 GB RAM` -> selected **`qwen2.5:3b` (CPU mode)**.
+- **GHCR Image:** `ghcr.io/lubna-27/ai381-lab5-llm:<short-sha>` (built by `.github/workflows/llm-image.yml`).
+
+### Benchmark & Cost Comparison Table
+
+| Environment | Model & Hardware | Cold Start | TTFT (c=1 / c=4) | Tokens/sec (c=1 / c=4) | Hourly Price | Cost / 1M Tokens |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| **Laptop (Part 1)** | `qwen2.5:3b` (CPU, 15.8 GB RAM) | *fill from local run* | *fill from `python -m llm.benchmark`* | *fill from `python -m llm.benchmark`* | \$0.00 (local) | \$0.00 (hardware owned) |
+| **Cloud-Size (Part 2, Option B)** | `qwen2.5:3b` (Docker `--cpus 2 --memory 4g`) | *fill from `time docker run ...`* | *fill from `--base-url http://localhost:8003/v1`* | *fill from `--cost-per-hour 0.216`* | \$0.216 / hr (Azure Container Apps) | *printed by `llm.benchmark`* |
+
+### Cold Start & Self-Hosting vs. Hosted API Notes
+- **Cold start trade-off:** Scaling `qwen2.5:3b` to zero on Azure Container Apps costs **\$0 while idle**, but the first request after scale-down waits for the container image pull and model load into memory.
+- **CPU-only queueing:** With `2 vCPU`, CPU generation runs at only a few tokens per second, and at concurrency `4` requests queue behind each other — driving up both TTFT and effective cost per million tokens.
+- **When a hosted API is cheaper:** For low or spiky traffic (under a few million tokens per month), a pay-per-token hosted API is far cheaper and much faster than keeping a dedicated `2 vCPU / 4 GiB` container warm; self-hosting only wins once sustained traffic keeps the server busy or strict data-residency/privacy rules forbid sending customer data to a third party.
