@@ -11,4 +11,4 @@ resources:
 images:
   - name: churn-api
     newName: ghcr.io/lubna-27/ai381-lab5
-    newTag: d1f4776
+    newTag: f57d6e7
