@@ -29,16 +29,16 @@ $$\text{cost per million tokens} = \frac{\text{price per hour}}{\text{tokens per
 
 - **Cloud Size Reference (Option B / Azure Container Apps):** `2 vCPU`, `4 GiB RAM` at **\$0.216 / hour** while running (scales to zero when idle).
 - **Local Hardware Detected (`llm/choose_model.py`):** No NVIDIA GPU, `15.8 GB RAM` -> selected **`qwen2.5:3b` (CPU mode)**.
-- **GHCR Image:** `ghcr.io/lubna-27/ai381-lab5-llm:<short-sha>` (built by `.github/workflows/llm-image.yml`).
+- **GHCR Image:** `ghcr.io/lubna-27/ai381-lab5-llm:f57d6e7` (built by `.github/workflows/llm-image.yml`).
 
 ### Benchmark & Cost Comparison Table
 
 | Environment | Model & Hardware | Cold Start | TTFT (c=1 / c=4) | Tokens/sec (c=1 / c=4) | Hourly Price | Cost / 1M Tokens |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| **Laptop (Part 1)** | `qwen2.5:3b` (CPU, 15.8 GB RAM) | *fill from local run* | *fill from `python -m llm.benchmark`* | *fill from `python -m llm.benchmark`* | \$0.00 (local) | \$0.00 (hardware owned) |
-| **Cloud-Size (Part 2, Option B)** | `qwen2.5:3b` (Docker `--cpus 2 --memory 4g`) | *fill from `time docker run ...`* | *fill from `--base-url http://localhost:8003/v1`* | *fill from `--cost-per-hour 0.216`* | \$0.216 / hr (Azure Container Apps) | *printed by `llm.benchmark`* |
+| **Laptop (Part 1)** | `qwen2.5:3b` (CPU, 15.8 GB host RAM, ~7.6 GiB Docker RAM) | N/A (kept warm via `OLLAMA_KEEP_ALIVE=-1`) | `0.10 s` / `14.31 s` median (`0.13 s` / `14.71 s` worst) | `10.7` / `13.9` | \$0.00 (local) | \$0.00 (hardware owned) |
+| **Cloud-Size (Part 2, Option B)** | `qwen2.5:3b` (Docker `--cpus 2 --memory 4g`, `OOMKilled: false`) | `2.78 s` (`/v1/models` 200) / `27.62 s` (first answer) | `0.32 s` / `46.08 s` median (`0.40 s` / `47.67 s` worst) | `3.7` / `4.3` | \$0.216 / hr (Azure Container Apps) | \$16.20 (c=1) / \$13.94 (c=4) |
 
-### Cold Start & Self-Hosting vs. Hosted API Notes
-- **Cold start trade-off:** Scaling `qwen2.5:3b` to zero on Azure Container Apps costs **\$0 while idle**, but the first request after scale-down waits for the container image pull and model load into memory.
-- **CPU-only queueing:** With `2 vCPU`, CPU generation runs at only a few tokens per second, and at concurrency `4` requests queue behind each other — driving up both TTFT and effective cost per million tokens.
-- **When a hosted API is cheaper:** For low or spiky traffic (under a few million tokens per month), a pay-per-token hosted API is far cheaper and much faster than keeping a dedicated `2 vCPU / 4 GiB` container warm; self-hosting only wins once sustained traffic keeps the server busy or strict data-residency/privacy rules forbid sending customer data to a third party.
+### Measured Observations & Self-Hosting vs. Hosted API Notes
+- **Cold start trade-off:** Scaling `qwen2.5:3b` to zero on Azure Container Apps costs **\$0 while idle**, and `/v1/models` became ready in **`2.78 s`** locally (image already pulled), while loading the model into RAM took **`27.62 s`** until the first completed response.
+- **CPU-only queueing (measured):** On `2 vCPU / 4 GiB`, raising concurrency from `1` to `4` increased median TTFT by ~144× (`0.32 s` → `46.08 s`) while total throughput barely moved (`3.7` → `4.3 tok/s`), proving the container is compute-bound on CPU (`OOMKilled: false`).
+- **When a hosted API is cheaper:** At **`\$13.94–\$16.20` per 1M output tokens** on a continuously running `2 vCPU / 4 GiB` CPU container, pay-per-token hosted APIs for comparable small models are far cheaper and dramatically faster for low or bursty traffic. Self-hosting only wins once sustained traffic saturates faster hardware (e.g., GPU) or strict privacy/data-residency rules forbid sending customer data to a third party.
